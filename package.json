@@ -1,0 +1,20 @@
+{
+  "name": "qa-sprint-mvp",
+  "version": "1.0.0",
+  "description": "QA Sprint MVP - TypeScript configuration and domain types",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "test": "echo \"No tests yet\""
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "@types/node": "^20.10.0"
+  },
+  "keywords": ["qa-sprint", "mvp", "typescript"],
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
