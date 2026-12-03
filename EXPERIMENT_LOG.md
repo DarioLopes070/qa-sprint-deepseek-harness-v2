@@ -1,7 +1,7 @@
 # Registro do Experimento — DeepSeek Harness
 
-**Versão:** 2.0
-**Data:** 2026-12-02
+**Versão:** 3.0
+**Data:** 2026-12-03
 **Workspace:** `D:\projeto\qa-sprint-deepseek-harness-v2`
 **Projeto GitHub:** https://github.com/DarioLopes070/qa-sprint-deepseek-harness-v2
 
@@ -428,3 +428,137 @@ Este documento registra:
 ---
 
 **Fim do registro v2.0 — 2026-12-02**
+
+---
+
+## 22. Etapa 2A — Repositórios In-Memory e Services (2026-12-03)
+
+### 22.1 Identificação da Etapa
+
+- **Nome:** Etapa 2A — Repositórios In-Memory e Domain Services
+- **Data de execução:** 2026-12-03
+- **Commit:** `0f32a32`
+- **Mensagem:** `feat: add in-memory repositories and domain services`
+- **Branch:** `main`
+- **Publicado em:** `origin/main` ✅
+
+### 22.2 Objetivo da Etapa
+
+Implementar a primeira camada executável da aplicação:
+
+- Repositórios em memória baseados em `Map`;
+- Interfaces de repositório genéricas;
+- Erros de domínio tipados;
+- Validações básicas de referências entre entidades (integridade referencial);
+- Services com injeção de dependências para orquestrar validações cross-repository;
+- Cálculo explícito e não mutante de `aggregatedResult`;
+- Testes unitários com Vitest.
+
+**Fora do escopo:** Express, endpoints REST, banco de dados, autenticação, frontend, Suite, delete, persistência em disco, migração para pnpm.
+
+### 22.3 Componentes Implementados
+
+| Camada | Arquivos | Descrição |
+|--------|----------|-----------|
+| **Erros de domínio** | 6 | `DomainError` (base), `NotFoundError`, `DuplicateIdError`, `InvalidReferenceError`, `ProjectInconsistencyError`, `index.ts` |
+| **Repositórios** | 8 | Interface `Repository<T>`, base `InMemoryRepository<T>`, 5 implementações (`Project`, `TestCase`, `TestExecution`, `TestResult`, `Bug`), `index.ts` |
+| **Services** | 6 | 5 services (`Project`, `TestCase`, `TestExecution`, `TestResult`, `Bug`) com injeção de repositórios, `index.ts` |
+| **Testes** | 12 | 119 testes: errors (6), 5 repositórios (42), 5 services (71), helpers |
+| **Configuração** | 2 | `tsconfig.test.json`, `package.json` (vitest@2.0.5, script `test: "vitest run"`) |
+
+### 22.4 Validações de Integridade Referencial Implementadas
+
+| Validação | Local | Comportamento |
+|-----------|-------|---------------|
+| Project existe antes de TestCase | `TestCaseService.create` | Lança `InvalidReferenceError` |
+| Project existe antes de TestExecution | `TestExecutionService.create` | Lança `InvalidReferenceError` |
+| Project existe antes de Bug | `BugService.create` | Lança `InvalidReferenceError` |
+| TestCase pertence ao mesmo Project da execução | `TestExecutionService.create` | Lança `ProjectInconsistencyError` |
+| `testCaseIds` referenciam TestCases existentes | `TestExecutionService.create` | Lança `InvalidReferenceError` |
+| TestResult referencia TestCase + TestExecution existentes | `TestResultService.create` | Lança `InvalidReferenceError` |
+| TestCase e TestExecution mesmo Project | `TestResultService.create` | Lança `ProjectInconsistencyError` |
+| `testCaseVersion` compatível com TestCase atual | `TestResultService.create` | Lança `InvalidReferenceError` |
+| Bug linkedTestCaseId → existente + mesmo Project | `BugService.create` | Lança `InvalidReferenceError` / `ProjectInconsistencyError` |
+| Bug linkedTestExecutionId → existente + mesmo Project | `BugService.create` | Lança `InvalidReferenceError` / `ProjectInconsistencyError` |
+| ID duplicado em create | Repositórios (base) | Lança `DuplicateIdError` |
+| Consulta inexistente | Repositórios | Retorna `T \| undefined` (não lança erro) |
+
+### 22.5 calculateAggregatedResult — Implementação
+
+- **Local:** `TestExecutionService.calculateAggregatedResult(executionId: string): AggregatedResult`
+- **Fonte dos resultados:** `TestResultRepository.findByExecutionId(executionId)` (injeção explícita)
+- **Comportamento:** Calcula e retorna `AggregatedResult`; **não altera** `TestExecution.status`; **não persiste** alterações; **não finaliza** execução automaticamente.
+- **Política (decisão da Etapa 2A):**
+
+| Cenário | Resultado |
+|---------|-----------|
+| Lista vazia de resultados | `SKIP` |
+| Qualquer `FAIL` presente | `FAIL` (fail-fast) |
+| Todos `PASS` | `PASS` |
+| `PASS` + `SKIP` (sem `FAIL`) | `PASS` |
+| Apenas `SKIP` | `SKIP` |
+
+### 22.6 Validações Relatadas (Saídas Reais)
+
+| Comando | Resultado | Observação |
+|---------|-----------|------------|
+| `npm install` | ✅ Concluído | 63 pacotes adicionados, `vitest@2.0.5` versão exata |
+| `npm run build` | ✅ Concluído | `tsc` sem erros (produção, `tsconfig.json` inalterado) |
+| `npm test` | ✅ Concluído | **119 testes aprovados** (11 arquivos de teste) |
+| `git diff --check` | ✅ Sem erros funcionais | Apenas avisos de conversão LF→CRLF no Windows |
+
+### 22.7 Limitações Conhecidas
+
+| Limitação | Detalhe |
+|-----------|---------|
+| `ProjectService.updateStatus` | Retorna entidade atualizada mas **não persiste** (sem método `update` no repositório) |
+| `TestExecutionService.updateStatus` | Retorna entidade atualizada mas **não persiste** |
+| `TestExecution.testResults` | Não é atualizado automaticamente ao criar `TestResults` (array permanece vazio a menos que populado externamente) |
+| Transições completas de estado | Fora do escopo (PENDING→RUNNING→COMPLETED não implementado) |
+| Finalização automática de execução | Fora do escopo |
+| Atualização automática de `aggregatedResult` | Fora do escopo (apenas cálculo explícito) |
+| API HTTP / Express | Fora do escopo |
+| Avisos CRLF no Windows | `git` avisa sobre conversão LF→CRLF (comportamento normal, não afeta funcionalidade) |
+
+### 22.8 Divergências e Observações
+
+| Item | Detalhe |
+|------|---------|
+| Arquivos alterados no commit | 36 (3 modificados: `package.json`, `package-lock.json`, `src/index.ts`; 33 novos) |
+| `package-lock.json` | Atualizado com 63 novos pacotes (vitest + dependências) |
+| Vitest | Versão exata `2.0.5` (sem `^` ou `~`) |
+| `tsconfig.json` principal | **Inalterado** (mantém `src/**/*` apenas) |
+| `tsconfig.test.json` | Adicionado para testes (estende `tsconfig.json`, inclui `tests/**/*`) |
+| Regras pendentes | Transições de estado, finalização automática, `delete`, persistência, API HTTP |
+
+---
+
+## 23. Histórico de Versões do Diário
+
+| Versão | Data | Descrição |
+|--------|------|-----------|
+| 1.0 | 2026-12-02 | Criação inicial (relato do subagent, validações pendentes) |
+| 2.0 | 2026-12-02 | Validação técnica da Etapa 1, versionamento remoto, observações históricas preservadas |
+| 3.0 | 2026-12-03 | **Esta versão** — Conclusão da Etapa 2A, commit `0f32a32` publicado |
+
+---
+
+## 24. Confirmações Finais (v3.0)
+
+| Item | Status |
+|------|--------|
+| Documento atualizado | ✅ `EXPERIMENT_LOG.md` v3.0 |
+| Histórico preservado | ✅ v1.0 e v2.0 mantidos integralmente |
+| Código do projeto alterado | ❌ Não |
+| Commits anteriores preservados | ✅ `9d27b20`, `7091b4b`, `0f32a32` |
+| Commit ou push realizado (neste momento) | ❌ Não (aguardando autorização) |
+| Arquivos excluídos | ❌ Não |
+| Comandos destrutivos executados | ❌ Não |
+| Segredos/tokens incluídos | ❌ Não |
+| Evidências inventadas | ❌ Não |
+| Relatos históricos tratados como fatos atuais | ❌ Não (separados explicitamente) |
+| Observações OBS-024, OBS-025, OBS-026 preservadas | ✅ Sim |
+
+---
+
+**Fim do registro v3.0 — 2026-12-03**
