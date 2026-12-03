@@ -1,6 +1,6 @@
 # Registro do Experimento — DeepSeek Harness
 
-**Versão:** 3.0
+**Versão:** 4.0
 **Data:** 2026-12-03
 **Workspace:** `D:\projeto\qa-sprint-deepseek-harness-v2`
 **Projeto GitHub:** https://github.com/DarioLopes070/qa-sprint-deepseek-harness-v2
@@ -533,24 +533,130 @@ Implementar a primeira camada executável da aplicação:
 
 ---
 
-## 23. Histórico de Versões do Diário
+## 23. Etapa 2B — Persistência e Estado (2026-12-03)
+
+### 23.1 Identificação da Etapa
+
+- **Nome:** Etapa 2B — Persistência e Estado
+- **Data de execução:** 2026-12-03
+- **Commit:** `3c3ef5a`
+- **Mensagem:** `feat: persist state and enforce execution transitions`
+- **Branch:** `main`
+- **Publicado em:** `origin/main` ✅
+
+### 23.2 Objetivo da Etapa
+
+Corrigir as limitações de estado identificadas na auditoria da Etapa 2A:
+
+- `updateStatus` atualmente não persiste
+- `TestExecution.testResults` não é sincronizado ao criar `TestResult`
+- Não existem transições formais de estado
+- Não existe operação explícita de finalização
+- `aggregatedResult` não é persistido durante a finalização
+
+### 23.3 Implementações
+
+| Componente | Descrição |
+|------------|-----------|
+| `Repository.update(id, entity)` | Interface e implementação base com validações |
+| Atualização persistente em `InMemoryRepository` | Valida existência, ID mismatch, retorna entidade persistida |
+| Persistência de `ProjectService.updateStatus` | Usa `repository.update` para persistir alteração |
+| Persistência de `TestExecutionService.updateStatus` | Usa `repository.update` com validação de transições |
+| Máquina de estados de TestExecution | Transições válidas: PENDING→RUNNING, RUNNING→COMPLETED |
+| Método `start(executionId)` | Exige PENDING, define startedAt, persiste RUNNING |
+| Método `complete(executionId)` | Exige RUNNING, calcula aggregatedResult, define completedAt, persiste COMPLETED |
+| Sincronização de `TestExecution.testResults` | No `TestResultService.create`: adiciona ao array, persiste execução |
+| `TestResultRepository` como fonte primária | `TestExecution.testResults` como cache sincronizado |
+| `InvalidStateTransitionError` | Novo erro tipado para transições inválidas |
+
+### 23.4 Transições Aprovadas
+
+Documente exatamente:
+
+```text
+PENDING -> RUNNING: permitido
+RUNNING -> COMPLETED: permitido
+PENDING -> COMPLETED: proibido
+RUNNING -> PENDING: proibido
+COMPLETED -> PENDING: proibido
+COMPLETED -> RUNNING: proibido
+COMPLETED -> COMPLETED: proibido
+```
+
+### 23.5 Política de Finalização
+
+Registre que:
+
+- `start` exige status `PENDING`;
+- `start` define `startedAt` e persiste `RUNNING`;
+- `complete` exige status `RUNNING`;
+- `complete` calcula e persiste `aggregatedResult`;
+- `complete` define `completedAt`;
+- `calculateAggregatedResult` permanece uma operação de cálculo sem mutação;
+- a criação de TestResult não finaliza automaticamente a execução.
+
+### 23.6 Validações
+
+Registre os resultados relatados:
+
+- `npm run build`: sucesso;
+- `npm test`: 179 testes aprovados;
+- 119 testes anteriores preservados;
+- 60 testes adicionados na Etapa 2B;
+- `git diff --check`: sem erros funcionais, com avisos CRLF normais do Windows;
+- commit e push concluídos.
+
+### 23.7 Limitações e Divergências
+
+Registre explicitamente:
+
+1. `InMemoryRepository.update` utiliza `Error` genérico para ID mismatch, em vez de um erro de domínio específico.
+2. A Etapa 2B afetou 16 arquivos:
+   - 14 modificados;
+   - 2 novos.
+3. `TestResultRepository` permanece a fonte primária dos resultados.
+4. `TestExecution.testResults` é mantido como cache sincronizado.
+5. A transição `COMPLETED -> COMPLETED` não é idempotente e é rejeitada.
+6. `delete` continua fora do escopo.
+7. API HTTP/Express continua fora do escopo.
+8. Persistência em disco continua fora do escopo.
+
+### 23.8 Resultado da Etapa
+
+Conclua a seção afirmando que a Etapa 2B foi:
+
+- implementada;
+- validada;
+- commitada;
+- publicada em `origin/main`.
+
+Não afirme que foi feita uma verificação independente externa. Diferencie sempre:
+
+- resultado relatado pelo Harness;
+- inspeção documental;
+- validação independente, caso não exista.
+
+---
+
+## 24. Histórico de Versões do Diário
 
 | Versão | Data | Descrição |
 |--------|------|-----------|
 | 1.0 | 2026-12-02 | Criação inicial (relato do subagent, validações pendentes) |
 | 2.0 | 2026-12-02 | Validação técnica da Etapa 1, versionamento remoto, observações históricas preservadas |
-| 3.0 | 2026-12-03 | **Esta versão** — Conclusão da Etapa 2A, commit `0f32a32` publicado |
+| 3.0 | 2026-12-03 | Conclusão da Etapa 2A, commit `0f32a32` publicado |
+| 4.0 | 2026-12-03 | **Esta versão** — Conclusão da Etapa 2B, commit `3c3ef5a` publicado |
 
 ---
 
-## 24. Confirmações Finais (v3.0)
+## 25. Confirmações Finais (v4.0)
 
 | Item | Status |
 |------|--------|
-| Documento atualizado | ✅ `EXPERIMENT_LOG.md` v3.0 |
-| Histórico preservado | ✅ v1.0 e v2.0 mantidos integralmente |
+| Documento atualizado | ✅ `EXPERIMENT_LOG.md` v4.0 |
+| Histórico preservado | ✅ v1.0, v2.0, v3.0 mantidos integralmente |
 | Código do projeto alterado | ❌ Não |
-| Commits anteriores preservados | ✅ `9d27b20`, `7091b4b`, `0f32a32` |
+| Commits anteriores preservados | ✅ `9d27b20`, `7091b4b`, `0f32a32`, `8ff8327`, `3c3ef5a` |
 | Commit ou push realizado (neste momento) | ❌ Não (aguardando autorização) |
 | Arquivos excluídos | ❌ Não |
 | Comandos destrutivos executados | ❌ Não |
@@ -561,4 +667,4 @@ Implementar a primeira camada executável da aplicação:
 
 ---
 
-**Fim do registro v3.0 — 2026-12-03**
+**Fim do registro v4.0 — 2026-12-03**
