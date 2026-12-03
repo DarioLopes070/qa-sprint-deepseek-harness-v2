@@ -5,11 +5,12 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
-    "test": "echo \"No tests yet\""
+    "test": "vitest run"
   },
   "devDependencies": {
     "typescript": "^5.4.0",
-    "@types/node": "^20.10.0"
+    "@types/node": "^20.10.0",
+    "vitest": "2.0.5"
   },
   "keywords": ["qa-sprint", "mvp", "typescript"],
   "license": "MIT",

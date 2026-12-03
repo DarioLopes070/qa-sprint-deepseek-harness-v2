@@ -38,5 +38,34 @@ export {
   TestStep
 };
 
+// Export domain errors
+export {
+  DomainError,
+  NotFoundError,
+  DuplicateIdError,
+  InvalidReferenceError,
+  ProjectInconsistencyError
+} from './errors';
+
+// Export repositories
+export {
+  Repository,
+  InMemoryRepository,
+  ProjectRepository,
+  TestCaseRepository,
+  TestExecutionRepository,
+  TestResultRepository,
+  BugRepository
+} from './repositories';
+
+// Export services
+export {
+  ProjectService,
+  TestCaseService,
+  TestExecutionService,
+  TestResultService,
+  BugService
+} from './services';
+
 // Simple startup message
 console.log('QA Sprint MVP - TypeScript type definitions loaded successfully.');
