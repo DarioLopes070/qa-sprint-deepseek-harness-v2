@@ -654,9 +654,9 @@ Não afirme que foi feita uma verificação independente externa. Diferencie sem
 | Item | Status |
 |------|--------|
 | Documento atualizado | ✅ `EXPERIMENT_LOG.md` v4.0 |
-| Histórico preservado | ✅ v1.0, v2.0, v3.0 mantidos integralmente |
+| Histórico preservado | ✅ v1.0, v2.0, v3.0 mantidos integralmente (snapshot até `4aaa083` — 8 commits) |
 | Código do projeto alterado | ❌ Não |
-| Commits anteriores preservados | ✅ `9d27b20`, `7091b4b`, `0f32a32`, `8ff8327`, `3c3ef5a`, `79507d5`, `a2f48b5` |
+| Commits anteriores preservados | ✅ `4aaa083`, `9d27b20`, `7091b4b`, `0f32a32`, `8ff8327`, `3c3ef5a`, `79507d5`, `a2f48b5` |
 | Commit ou push realizado (neste momento) | ❌ Não (aguardando autorização) |
 | Arquivos excluídos | ❌ Não |
 | Comandos destrutivos executados | ❌ Não |
