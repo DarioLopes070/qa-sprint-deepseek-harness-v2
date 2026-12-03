@@ -86,6 +86,33 @@ describe('ProjectService', () => {
       expect(updated.updatedAt).toBeInstanceOf(Date);
     });
 
+    it('should persist the status change', () => {
+      service.create('proj-1', 'Test Project');
+      service.updateStatus('proj-1', 'ARCHIVED');
+
+      const found = service.findById('proj-1');
+      expect(found?.status).toBe('ARCHIVED');
+    });
+
+    it('should update updatedAt timestamp', () => {
+      service.create('proj-1', 'Test Project');
+      const originalUpdatedAt = service.findById('proj-1')?.updatedAt;
+
+      // Small delay to ensure timestamp difference
+      const updated = service.updateStatus('proj-1', 'ARCHIVED');
+
+      expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(originalUpdatedAt!.getTime());
+    });
+
+    it('should preserve other fields when updating status', () => {
+      service.create('proj-1', 'Test Project', 'Description', 'ACTIVE');
+      const updated = service.updateStatus('proj-1', 'ARCHIVED');
+
+      expect(updated.name).toBe('Test Project');
+      expect(updated.description).toBe('Description');
+      expect(updated.id).toBe('proj-1');
+    });
+
     it('should throw NotFoundError for non-existent project', () => {
       expect(() => service.updateStatus('non-existent', 'ARCHIVED')).toThrow(NotFoundError);
     });

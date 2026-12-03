@@ -45,9 +45,6 @@ export class ProjectService {
       status,
       updatedAt: new Date(),
     };
-    // Since we can't modify the stored entity directly (immutability),
-    // we need to delete and recreate, but for now we just return the updated version.
-    // In a real implementation with update support, we'd have an update method.
-    return updated;
+    return this.projectRepo.update(id, updated);
   }
 }

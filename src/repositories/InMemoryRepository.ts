@@ -5,6 +5,7 @@
 
 import { Repository } from './Repository';
 import { DuplicateIdError } from '../errors';
+import { NotFoundError } from '../errors';
 
 export abstract class InMemoryRepository<T extends { id: string }> implements Repository<T> {
   protected readonly store: Map<string, T> = new Map();
@@ -14,6 +15,17 @@ export abstract class InMemoryRepository<T extends { id: string }> implements Re
       throw new DuplicateIdError(this.entityType, entity.id);
     }
     this.store.set(entity.id, entity);
+    return entity;
+  }
+
+  update(id: string, entity: T): T {
+    if (!this.store.has(id)) {
+      throw new NotFoundError(this.entityType, id);
+    }
+    if (entity.id !== id) {
+      throw new Error(`Entity ID mismatch: expected '${id}', got '${entity.id}'`);
+    }
+    this.store.set(id, entity);
     return entity;
   }
 

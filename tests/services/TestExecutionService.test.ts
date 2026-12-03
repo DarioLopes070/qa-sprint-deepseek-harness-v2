@@ -12,7 +12,7 @@ import {
 } from '../../src/repositories';
 import { TestExecutionService } from '../../src/services';
 import { createProject, createTestCase, createTestExecution, createTestStep } from '../utils/test-helpers';
-import { DuplicateIdError, InvalidReferenceError, ProjectInconsistencyError, NotFoundError } from '../../src/errors';
+import { DuplicateIdError, InvalidReferenceError, ProjectInconsistencyError, NotFoundError, InvalidStateTransitionError } from '../../src/errors';
 
 describe('TestExecutionService', () => {
   let testExecutionRepo: TestExecutionRepository;
@@ -258,8 +258,210 @@ describe('TestExecutionService', () => {
       expect(updated.updatedAt).toBeInstanceOf(Date);
     });
 
+    it('should persist the status change', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      service.updateStatus('te-1', 'RUNNING');
+
+      const found = service.findById('te-1');
+      expect(found?.status).toBe('RUNNING');
+    });
+
+    it('should update updatedAt timestamp', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      const originalUpdatedAt = service.findById('te-1')?.updatedAt;
+
+      const updated = service.updateStatus('te-1', 'RUNNING');
+
+      expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(originalUpdatedAt!.getTime());
+    });
+
     it('should throw NotFoundError for non-existent execution', () => {
       expect(() => service.updateStatus('non-existent', 'RUNNING')).toThrow(NotFoundError);
+    });
+
+    it('should reject invalid transition: PENDING -> COMPLETED', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+
+      expect(() => service.updateStatus('te-1', 'COMPLETED')).toThrow(InvalidStateTransitionError);
+    });
+
+    it('should reject invalid transition: RUNNING -> PENDING', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      service.updateStatus('te-1', 'RUNNING');
+
+      expect(() => service.updateStatus('te-1', 'PENDING')).toThrow(InvalidStateTransitionError);
+    });
+
+    it('should reject invalid transition from COMPLETED', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      testResultRepo.create({
+        id: 'tr-1',
+        testCaseId: 'tc-1',
+        executionId: 'te-1',
+        testCaseVersion: 1,
+        result: 'PASS',
+        executedAt: new Date(),
+      });
+      service.updateStatus('te-1', 'RUNNING');
+      service.complete('te-1');
+
+      expect(() => service.updateStatus('te-1', 'PENDING')).toThrow(InvalidStateTransitionError);
+      expect(() => service.updateStatus('te-1', 'RUNNING')).toThrow(InvalidStateTransitionError);
+      expect(() => service.updateStatus('te-1', 'COMPLETED')).toThrow(InvalidStateTransitionError);
+    });
+
+    it('should reject invalid status value', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+
+      expect(() => service.updateStatus('te-1', 'INVALID' as any)).toThrow(InvalidStateTransitionError);
+    });
+  });
+
+  describe('start', () => {
+    it('should start a PENDING execution', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+
+      const started = service.start('te-1');
+
+      expect(started.status).toBe('RUNNING');
+      expect(started.startedAt).toBeInstanceOf(Date);
+    });
+
+    it('should persist the start', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      service.start('te-1');
+
+      const found = service.findById('te-1');
+      expect(found?.status).toBe('RUNNING');
+      expect(found?.startedAt).toBeInstanceOf(Date);
+    });
+
+    it('should set startedAt if not already set', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+
+      const started = service.start('te-1');
+
+      expect(started.startedAt).toBeInstanceOf(Date);
+    });
+
+    it('should not override existing startedAt', () => {
+      const customStart = new Date('2024-01-01T10:00:00Z');
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      // Manually set startedAt via repo to simulate existing value
+      testExecutionRepo.update('te-1', { ...service.findById('te-1')!, startedAt: customStart });
+
+      const started = service.start('te-1');
+
+      expect(started.startedAt).toEqual(customStart);
+    });
+
+    it('should reject start when not PENDING', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      service.updateStatus('te-1', 'RUNNING');
+
+      expect(() => service.start('te-1')).toThrow(InvalidStateTransitionError);
+    });
+
+    it('should reject start on COMPLETED execution', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      testResultRepo.create({
+        id: 'tr-1',
+        testCaseId: 'tc-1',
+        executionId: 'te-1',
+        testCaseVersion: 1,
+        result: 'PASS',
+        executedAt: new Date(),
+      });
+      service.updateStatus('te-1', 'RUNNING');
+      service.complete('te-1');
+
+      expect(() => service.start('te-1')).toThrow(InvalidStateTransitionError);
+    });
+
+    it('should throw NotFoundError for non-existent execution', () => {
+      expect(() => service.start('non-existent')).toThrow('TestExecution with id \'non-existent\' not found');
+    });
+  });
+
+  describe('complete', () => {
+    it('should complete a RUNNING execution', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      service.updateStatus('te-1', 'RUNNING');
+
+      const completed = service.complete('te-1');
+
+      expect(completed.status).toBe('COMPLETED');
+      expect(completed.completedAt).toBeInstanceOf(Date);
+      expect(completed.aggregatedResult).toBeDefined();
+    });
+
+    it('should persist the completion', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      service.updateStatus('te-1', 'RUNNING');
+      service.complete('te-1');
+
+      const found = service.findById('te-1');
+      expect(found?.status).toBe('COMPLETED');
+      expect(found?.completedAt).toBeInstanceOf(Date);
+      expect(found?.aggregatedResult).toBeDefined();
+    });
+
+    it('should calculate and persist aggregatedResult', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      service.updateStatus('te-1', 'RUNNING');
+      testResultRepo.create({
+        id: 'tr-1',
+        testCaseId: 'tc-1',
+        executionId: 'te-1',
+        testCaseVersion: 1,
+        result: 'PASS',
+        executedAt: new Date(),
+      });
+
+      const completed = service.complete('te-1');
+
+      expect(completed.aggregatedResult).toBe('PASS');
+    });
+
+    it('should reject complete when not RUNNING (PENDING)', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+
+      expect(() => service.complete('te-1')).toThrow(InvalidStateTransitionError);
+    });
+
+    it('should reject complete on PENDING execution', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+
+      expect(() => service.complete('te-1')).toThrow(InvalidStateTransitionError);
+    });
+
+    it('should reject complete on COMPLETED execution', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      testResultRepo.create({
+        id: 'tr-1',
+        testCaseId: 'tc-1',
+        executionId: 'te-1',
+        testCaseVersion: 1,
+        result: 'PASS',
+        executedAt: new Date(),
+      });
+      service.updateStatus('te-1', 'RUNNING');
+      service.complete('te-1');
+
+      expect(() => service.complete('te-1')).toThrow(InvalidStateTransitionError);
+    });
+
+    it('should throw NotFoundError for non-existent execution', () => {
+      expect(() => service.complete('non-existent')).toThrow('TestExecution with id \'non-existent\' not found');
+    });
+
+    it('should set completedAt timestamp', () => {
+      service.create('te-1', 'proj-1', 'Execution 1', ['tc-1']);
+      service.updateStatus('te-1', 'RUNNING');
+
+      const completed = service.complete('te-1');
+
+      expect(completed.completedAt).toBeInstanceOf(Date);
     });
   });
 });

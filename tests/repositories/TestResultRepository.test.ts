@@ -87,4 +87,54 @@ describe('TestResultRepository', () => {
       expect(repo.exists('non-existent')).toBe(false);
     });
   });
+
+  describe('update', () => {
+    it('should update an existing test result', () => {
+      const tr = createTestResult({ id: 'tr-1', result: 'PASS' });
+      repo.create(tr);
+
+      const updated = repo.update('tr-1', { ...tr, result: 'FAIL', errorMessage: 'Error', updatedAt: new Date() });
+
+      expect(updated.result).toBe('FAIL');
+      expect(updated.errorMessage).toBe('Error');
+      expect(repo.findById('tr-1')?.result).toBe('FAIL');
+    });
+
+    it('should throw NotFoundError for non-existent id', () => {
+      const tr = createTestResult({ id: 'tr-1' });
+
+      expect(() => repo.update('non-existent', tr)).toThrow('TestResult with id \'non-existent\' not found');
+    });
+
+    it('should reject update with mismatched id', () => {
+      const tr = createTestResult({ id: 'tr-1' });
+      repo.create(tr);
+
+      const differentTr = createTestResult({ id: 'tr-2' });
+
+      expect(() => repo.update('tr-1', differentTr)).toThrow("Entity ID mismatch: expected 'tr-1', got 'tr-2'");
+    });
+
+    it('should preserve other fields when updating', () => {
+      const tr = createTestResult({ id: 'tr-1', testCaseId: 'tc-1', executionId: 'te-1', result: 'PASS' });
+      repo.create(tr);
+
+      const updated = repo.update('tr-1', { ...tr, result: 'FAIL', updatedAt: new Date() });
+
+      expect(updated.testCaseId).toBe('tc-1');
+      expect(updated.executionId).toBe('te-1');
+      expect(updated.id).toBe('tr-1');
+    });
+
+    it('should maintain isolation between instances', () => {
+      const repo2 = new TestResultRepository();
+      const tr = createTestResult({ id: 'tr-1' });
+      repo.create(tr);
+
+      repo.update('tr-1', { ...tr, result: 'FAIL', updatedAt: new Date() });
+
+      expect(repo.findById('tr-1')?.result).toBe('FAIL');
+      expect(repo2.exists('tr-1')).toBe(false);
+    });
+  });
 });

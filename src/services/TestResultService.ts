@@ -1,6 +1,7 @@
 /**
  * QA Sprint - Services
  * Service for TestResult entity operations.
+ * Synchronizes TestExecution.testResults as a cache representation.
  */
 
 import {
@@ -8,7 +9,7 @@ import {
   TestCaseRepository,
   TestExecutionRepository,
 } from '../repositories';
-import { TestResult, TestResultStatus } from '../types';
+import { TestResult, TestResultStatus, TestExecution } from '../types';
 import { NotFoundError, DuplicateIdError, InvalidReferenceError, ProjectInconsistencyError } from '../errors';
 
 export class TestResultService {
@@ -53,6 +54,11 @@ export class TestResultService {
       );
     }
 
+    // Check for duplicate TestResult ID in execution's testResults array
+    if (execution.testResults.some((tr) => tr.id === id)) {
+      throw new DuplicateIdError('TestResult', id);
+    }
+
     const now = new Date();
     const testResult: TestResult = {
       id,
@@ -65,7 +71,20 @@ export class TestResultService {
       executionTimeMs,
     };
 
-    return this.testResultRepo.create(testResult);
+    // Create TestResult in its repository first
+    this.testResultRepo.create(testResult);
+
+    // Synchronize TestExecution.testResults cache
+    // Policy: TestResultRepository is the primary source; TestExecution.testResults is a synchronized cache
+    const updatedExecution: TestExecution = {
+      ...execution,
+      testResults: [...execution.testResults, testResult],
+      updatedAt: new Date(),
+    };
+
+    this.testExecutionRepo.update(executionId, updatedExecution);
+
+    return testResult;
   }
 
   findById(id: string): TestResult | undefined {

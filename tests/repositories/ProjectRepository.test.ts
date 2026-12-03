@@ -81,4 +81,52 @@ describe('ProjectRepository', () => {
       expect(repo2.exists('proj-1')).toBe(false);
     });
   });
+
+  describe('update', () => {
+    it('should update an existing project', () => {
+      const project = createProject({ id: 'proj-1', status: 'ACTIVE' });
+      repo.create(project);
+
+      const updated = repo.update('proj-1', { ...project, status: 'ARCHIVED', updatedAt: new Date() });
+
+      expect(updated.status).toBe('ARCHIVED');
+      expect(repo.findById('proj-1')?.status).toBe('ARCHIVED');
+    });
+
+    it('should throw NotFoundError for non-existent id', () => {
+      const project = createProject({ id: 'proj-1' });
+
+      expect(() => repo.update('non-existent', project)).toThrow('Project with id \'non-existent\' not found');
+    });
+
+    it('should reject update with mismatched id', () => {
+      const project = createProject({ id: 'proj-1' });
+      repo.create(project);
+
+      const differentProject = createProject({ id: 'proj-2' });
+
+      expect(() => repo.update('proj-1', differentProject)).toThrow("Entity ID mismatch: expected 'proj-1', got 'proj-2'");
+    });
+
+    it('should preserve other fields when updating', () => {
+      const project = createProject({ id: 'proj-1', name: 'Original', status: 'ACTIVE' });
+      repo.create(project);
+
+      const updated = repo.update('proj-1', { ...project, status: 'ARCHIVED', updatedAt: new Date() });
+
+      expect(updated.name).toBe('Original');
+      expect(updated.id).toBe('proj-1');
+    });
+
+    it('should maintain isolation between instances', () => {
+      const repo2 = new ProjectRepository();
+      const project = createProject({ id: 'proj-1' });
+      repo.create(project);
+
+      repo.update('proj-1', { ...project, status: 'ARCHIVED', updatedAt: new Date() });
+
+      expect(repo.findById('proj-1')?.status).toBe('ARCHIVED');
+      expect(repo2.exists('proj-1')).toBe(false);
+    });
+  });
 });

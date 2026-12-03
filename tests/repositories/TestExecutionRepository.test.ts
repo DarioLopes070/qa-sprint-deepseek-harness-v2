@@ -75,4 +75,52 @@ describe('TestExecutionRepository', () => {
       expect(repo.exists('non-existent')).toBe(false);
     });
   });
+
+  describe('update', () => {
+    it('should update an existing test execution', () => {
+      const te = createTestExecution({ id: 'te-1', status: 'PENDING' });
+      repo.create(te);
+
+      const updated = repo.update('te-1', { ...te, status: 'RUNNING', updatedAt: new Date() });
+
+      expect(updated.status).toBe('RUNNING');
+      expect(repo.findById('te-1')?.status).toBe('RUNNING');
+    });
+
+    it('should throw NotFoundError for non-existent id', () => {
+      const te = createTestExecution({ id: 'te-1' });
+
+      expect(() => repo.update('non-existent', te)).toThrow('TestExecution with id \'non-existent\' not found');
+    });
+
+    it('should reject update with mismatched id', () => {
+      const te = createTestExecution({ id: 'te-1' });
+      repo.create(te);
+
+      const differentTe = createTestExecution({ id: 'te-2' });
+
+      expect(() => repo.update('te-1', differentTe)).toThrow("Entity ID mismatch: expected 'te-1', got 'te-2'");
+    });
+
+    it('should preserve other fields when updating', () => {
+      const te = createTestExecution({ id: 'te-1', name: 'Original', status: 'PENDING' });
+      repo.create(te);
+
+      const updated = repo.update('te-1', { ...te, status: 'RUNNING', updatedAt: new Date() });
+
+      expect(updated.name).toBe('Original');
+      expect(updated.id).toBe('te-1');
+    });
+
+    it('should maintain isolation between instances', () => {
+      const repo2 = new TestExecutionRepository();
+      const te = createTestExecution({ id: 'te-1' });
+      repo.create(te);
+
+      repo.update('te-1', { ...te, status: 'RUNNING', updatedAt: new Date() });
+
+      expect(repo.findById('te-1')?.status).toBe('RUNNING');
+      expect(repo2.exists('te-1')).toBe(false);
+    });
+  });
 });

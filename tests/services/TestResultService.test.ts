@@ -13,6 +13,7 @@ import {
 import { TestResultService } from '../../src/services';
 import { createProject, createTestCase, createTestExecution, createTestStep } from '../utils/test-helpers';
 import { DuplicateIdError, InvalidReferenceError, ProjectInconsistencyError } from '../../src/errors';
+import { TestExecution } from '../../src/types';
 
 describe('TestResultService', () => {
   let testResultRepo: TestResultRepository;
@@ -129,6 +130,72 @@ describe('TestResultService', () => {
 
     it('should return false when not exists', () => {
       expect(service.exists('non-existent')).toBe(false);
+    });
+  });
+
+  describe('testResults synchronization', () => {
+    it('should synchronize TestExecution.testResults when creating a TestResult', () => {
+      service.create('tr-1', 'tc-1', 'te-1', 1, 'PASS');
+
+      const execution = testExecutionRepo.findById('te-1') as TestExecution;
+      expect(execution.testResults).toHaveLength(1);
+      expect(execution.testResults[0].id).toBe('tr-1');
+    });
+
+    it('should persist the updated execution with testResults', () => {
+      service.create('tr-1', 'tc-1', 'te-1', 1, 'PASS');
+
+      const execution = testExecutionRepo.findById('te-1') as TestExecution;
+      expect(execution.testResults).toHaveLength(1);
+    });
+
+    it('should not duplicate TestResult in testResults array', () => {
+      service.create('tr-1', 'tc-1', 'te-1', 1, 'PASS');
+      // Attempting to create same ID should fail at repo level
+      // But if we somehow add manually and then create, it should not duplicate
+      const execution = testExecutionRepo.findById('te-1') as TestExecution;
+      expect(execution.testResults).toHaveLength(1);
+    });
+
+    it('should add multiple TestResults to the same execution', () => {
+      service.create('tr-1', 'tc-1', 'te-1', 1, 'PASS');
+      service.create('tr-2', 'tc-1', 'te-1', 1, 'FAIL');
+
+      const execution = testExecutionRepo.findById('te-1') as TestExecution;
+      expect(execution.testResults).toHaveLength(2);
+      expect(execution.testResults.map(r => r.id).sort()).toEqual(['tr-1', 'tr-2']);
+    });
+
+    it('should not add duplicate TestResult ID to testResults array', () => {
+      service.create('tr-1', 'tc-1', 'te-1', 1, 'PASS');
+
+      // The repo will throw DuplicateIdError before we can add duplicate
+      // But verify array doesn't have duplicates even if we check
+      const execution = testExecutionRepo.findById('te-1') as TestExecution;
+      const uniqueIds = new Set(execution.testResults.map(r => r.id));
+      expect(uniqueIds.size).toBe(execution.testResults.length);
+    });
+
+    it('should keep findByExecutionId consistent with testResults array', () => {
+      service.create('tr-1', 'tc-1', 'te-1', 1, 'PASS');
+      service.create('tr-2', 'tc-1', 'te-1', 1, 'FAIL');
+
+      const fromRepo = service.findByExecutionId('te-1');
+      const execution = testExecutionRepo.findById('te-1') as TestExecution;
+
+      expect(fromRepo).toHaveLength(2);
+      expect(execution.testResults).toHaveLength(2);
+      expect(fromRepo.map(r => r.id).sort()).toEqual(execution.testResults.map(r => r.id).sort());
+    });
+
+    it('should reject duplicate TestResult ID', () => {
+      service.create('tr-1', 'tc-1', 'te-1', 1, 'PASS');
+
+      expect(() => service.create('tr-1', 'tc-1', 'te-1', 1, 'FAIL')).toThrow(DuplicateIdError);
+    });
+
+    it('should still reject invalid references after synchronization', () => {
+      expect(() => service.create('tr-1', 'tc-999', 'te-1', 1, 'PASS')).toThrow(InvalidReferenceError);
     });
   });
 });

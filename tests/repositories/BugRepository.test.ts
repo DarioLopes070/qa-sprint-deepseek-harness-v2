@@ -75,4 +75,52 @@ describe('BugRepository', () => {
       expect(repo.exists('non-existent')).toBe(false);
     });
   });
+
+  describe('update', () => {
+    it('should update an existing bug', () => {
+      const bug = createBug({ id: 'bug-1', status: 'OPEN' });
+      repo.create(bug);
+
+      const updated = repo.update('bug-1', { ...bug, status: 'IN_PROGRESS', updatedAt: new Date() });
+
+      expect(updated.status).toBe('IN_PROGRESS');
+      expect(repo.findById('bug-1')?.status).toBe('IN_PROGRESS');
+    });
+
+    it('should throw NotFoundError for non-existent id', () => {
+      const bug = createBug({ id: 'bug-1' });
+
+      expect(() => repo.update('non-existent', bug)).toThrow('Bug with id \'non-existent\' not found');
+    });
+
+    it('should reject update with mismatched id', () => {
+      const bug = createBug({ id: 'bug-1' });
+      repo.create(bug);
+
+      const differentBug = createBug({ id: 'bug-2' });
+
+      expect(() => repo.update('bug-1', differentBug)).toThrow("Entity ID mismatch: expected 'bug-1', got 'bug-2'");
+    });
+
+    it('should preserve other fields when updating', () => {
+      const bug = createBug({ id: 'bug-1', title: 'Original', status: 'OPEN' });
+      repo.create(bug);
+
+      const updated = repo.update('bug-1', { ...bug, status: 'IN_PROGRESS', updatedAt: new Date() });
+
+      expect(updated.title).toBe('Original');
+      expect(updated.id).toBe('bug-1');
+    });
+
+    it('should maintain isolation between instances', () => {
+      const repo2 = new BugRepository();
+      const bug = createBug({ id: 'bug-1' });
+      repo.create(bug);
+
+      repo.update('bug-1', { ...bug, status: 'IN_PROGRESS', updatedAt: new Date() });
+
+      expect(repo.findById('bug-1')?.status).toBe('IN_PROGRESS');
+      expect(repo2.exists('bug-1')).toBe(false);
+    });
+  });
 });
