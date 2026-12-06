@@ -20,6 +20,7 @@ import {
 } from './services';
 import { errorHandler } from './middlewares/errorHandler';
 import { healthRouter } from './routes/health';
+import { createProjectRouter } from './routes/projects';
 import { NotFoundError } from './errors';
 
 export interface AppDependencies {
@@ -68,6 +69,7 @@ export function createApp(deps: AppDependencies): Application {
 
   // Routes
   app.use('/health', healthRouter);
+  app.use('/api/v1/projects', createProjectRouter(projectService));
 
   // 404 handler for unknown routes
   app.use((_req: Request, _res: Response, next: NextFunction) => {
