@@ -8,14 +8,23 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "typescript": "^5.4.0",
+    "@types/express": "^5.0.6",
     "@types/node": "^20.10.0",
+    "supertest": "^7.3.2",
+    "typescript": "^5.4.0",
     "vitest": "2.0.5"
   },
-  "keywords": ["qa-sprint", "mvp", "typescript"],
+  "keywords": [
+    "qa-sprint",
+    "mvp",
+    "typescript"
+  ],
   "license": "MIT",
   "private": true,
   "engines": {
     "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
   }
 }
