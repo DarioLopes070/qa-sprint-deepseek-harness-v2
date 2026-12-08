@@ -10,7 +10,7 @@ import {
   TestExecutionRepository,
 } from '../repositories';
 import { TestResult, TestResultStatus, TestExecution } from '../types';
-import { NotFoundError, DuplicateIdError, InvalidReferenceError, ProjectInconsistencyError } from '../errors';
+import { NotFoundError, DuplicateIdError, InvalidReferenceError, ProjectInconsistencyError, InvalidStateTransitionError } from '../errors';
 
 export class TestResultService {
   constructor(
@@ -38,6 +38,11 @@ export class TestResultService {
     const execution = this.testExecutionRepo.findById(executionId);
     if (!execution) {
       throw new InvalidReferenceError('TestExecution', executionId, 'TestExecution does not exist');
+    }
+
+    // Validate execution is not COMPLETED
+    if (execution.status === 'COMPLETED') {
+      throw new InvalidStateTransitionError(execution.status, 'COMPLETED');
     }
 
     // Validate test case and execution belong to same project
