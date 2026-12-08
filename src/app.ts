@@ -21,6 +21,7 @@ import {
 import { errorHandler } from './middlewares/errorHandler';
 import { healthRouter } from './routes/health';
 import { createProjectRouter } from './routes/projects';
+import { createTestExecutionRouter } from './routes/testExecutions';
 import { NotFoundError } from './errors';
 
 export interface AppDependencies {
@@ -70,6 +71,7 @@ export function createApp(deps: AppDependencies): Application {
   // Routes
   app.use('/health', healthRouter);
   app.use('/api/v1/projects', createProjectRouter(projectService));
+  app.use('/api/v1/test-executions', createTestExecutionRouter(testExecutionService));
 
   // 404 handler for unknown routes
   app.use((_req: Request, _res: Response, next: NextFunction) => {
