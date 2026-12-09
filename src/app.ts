@@ -23,6 +23,7 @@ import { healthRouter } from './routes/health';
 import { createProjectRouter } from './routes/projects';
 import { createTestExecutionRouter } from './routes/testExecutions';
 import { createTestResultRouter } from './routes/testResults';
+import { createTestCaseRouter } from './routes/testCases';
 import { NotFoundError } from './errors';
 
 export interface AppDependencies {
@@ -74,6 +75,7 @@ export function createApp(deps: AppDependencies): Application {
   app.use('/api/v1/projects', createProjectRouter(projectService));
   app.use('/api/v1/test-executions', createTestExecutionRouter(testExecutionService));
   app.use('/api/v1/test-executions', createTestResultRouter(testResultService, testExecutionService));
+  app.use('/api/v1', createTestCaseRouter(testCaseService, projectService));
 
   // 404 handler for unknown routes
   app.use((_req: Request, _res: Response, next: NextFunction) => {
