@@ -93,6 +93,23 @@ describe('TestExecutionService', () => {
         DuplicateIdError
       );
     });
+
+    it('should reject creation when test case is DEPRECATED', () => {
+      testCaseRepo.create(createTestCase({ id: 'tc-deprecated', projectId: 'proj-1', status: 'DEPRECATED' }));
+
+      expect(() => service.create('te-1', 'proj-1', 'Execution 1', ['tc-deprecated'])).toThrow(
+        InvalidReferenceError
+      );
+    });
+
+    it('should reject creation when any test case is DEPRECATED', () => {
+      testCaseRepo.create(createTestCase({ id: 'tc-active', projectId: 'proj-1', status: 'ACTIVE' }));
+      testCaseRepo.create(createTestCase({ id: 'tc-deprecated', projectId: 'proj-1', status: 'DEPRECATED' }));
+
+      expect(() => service.create('te-1', 'proj-1', 'Execution 1', ['tc-active', 'tc-deprecated'])).toThrow(
+        InvalidReferenceError
+      );
+    });
   });
 
   describe('findById', () => {

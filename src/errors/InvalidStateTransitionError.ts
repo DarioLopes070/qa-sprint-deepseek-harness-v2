@@ -11,7 +11,7 @@ export class InvalidStateTransitionError extends DomainError {
 
   constructor(currentStatus: string, targetStatus: string) {
     const code = 'INVALID_STATE_TRANSITION';
-    const message = `Invalid TestExecution status transition: '${currentStatus}' -> '${targetStatus}'`;
+    const message = `Invalid state transition: '${currentStatus}' -> '${targetStatus}'`;
     const details = { currentStatus, targetStatus };
     super(code, message, details);
     this.currentStatus = currentStatus;

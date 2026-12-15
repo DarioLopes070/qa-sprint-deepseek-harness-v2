@@ -42,7 +42,7 @@ export class TestExecutionService {
       throw new InvalidReferenceError('Project', projectId, 'Project does not exist');
     }
 
-    // Validate all test cases exist and belong to the same project
+    // Validate all test cases exist, belong to the same project, and are not DEPRECATED
     for (const testCaseId of testCaseIds) {
       const testCase = this.testCaseRepo.findById(testCaseId);
       if (!testCase) {
@@ -50,6 +50,10 @@ export class TestExecutionService {
       }
       if (testCase.projectId !== projectId) {
         throw new ProjectInconsistencyError('TestCase', testCaseId, projectId, testCase.projectId);
+      }
+      // D11/D12: Block DEPRECATED test cases from being used in new executions
+      if (testCase.status === 'DEPRECATED') {
+        throw new InvalidReferenceError('TestCase', testCaseId, 'TestCase is DEPRECATED and cannot be used in new executions');
       }
     }
 

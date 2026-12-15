@@ -13,7 +13,7 @@ import {
   TestResultRepository,
   BugRepository,
 } from '../../src/repositories';
-import { InvalidStateTransitionError } from '../../src/errors';
+import { InvalidStateTransitionError, InvalidReferenceError } from '../../src/errors';
 
 function createTestDeps() {
   return {
@@ -854,6 +854,91 @@ describe('TestResult HTTP Endpoints', () => {
       // app2 should not see app1's execution - returns 404
       expect(response2.status).toBe(404);
       expect(response2.body.code).toBe('NOT_FOUND');
+    });
+
+    it('should preserve TestResult historical testCaseVersion after TestCase update', async () => {
+      const app = createTestAppWithData();
+
+      // Create a test execution
+      await request(app)
+        .post('/api/v1/test-executions')
+        .send({
+          id: 'te-1',
+          projectId: 'proj-1',
+          name: 'Test Execution 1',
+          testCaseIds: ['tc-1'],
+        });
+
+      // Create a TestResult with testCaseVersion = 1 (initial version)
+      await request(app)
+        .post('/api/v1/test-executions/te-1/results')
+        .send({
+          id: 'tr-1',
+          testCaseId: 'tc-1',
+          testCaseVersion: 1,
+          result: 'PASS',
+        });
+
+      // Verify initial TestResult
+      const resultBefore = await request(app).get('/api/v1/test-executions/te-1/results');
+      expect(resultBefore.body[0].testCaseVersion).toBe(1);
+
+      // Update the TestCase (semantic change - increments version to 2)
+      await request(app)
+        .patch('/api/v1/test-cases/tc-1')
+        .send({ title: 'Updated Title' });
+
+      // Verify TestCase version was incremented
+      const tcResponse = await request(app).get('/api/v1/test-cases/tc-1');
+      expect(tcResponse.body.version).toBe(2);
+
+      // Verify TestResult historical testCaseVersion is preserved (still 1)
+      const resultAfter = await request(app).get('/api/v1/test-executions/te-1/results');
+      expect(resultAfter.body[0].testCaseVersion).toBe(1);
+      expect(resultAfter.body[0].result).toBe('PASS');
+    });
+
+    it('should preserve TestResult historical testCaseVersion after TestCase status change to DEPRECATED', async () => {
+      const app = createTestAppWithData();
+
+      // Create a test execution
+      await request(app)
+        .post('/api/v1/test-executions')
+        .send({
+          id: 'te-1',
+          projectId: 'proj-1',
+          name: 'Test Execution 1',
+          testCaseIds: ['tc-1'],
+        });
+
+      // Create a TestResult with testCaseVersion = 1
+      await request(app)
+        .post('/api/v1/test-executions/te-1/results')
+        .send({
+          id: 'tr-1',
+          testCaseId: 'tc-1',
+          testCaseVersion: 1,
+          result: 'PASS',
+        });
+
+      // Verify initial TestResult
+      const resultBefore = await request(app).get('/api/v1/test-executions/te-1/results');
+      expect(resultBefore.body[0].testCaseVersion).toBe(1);
+
+      // Change TestCase status to DEPRECATED (does not increment version)
+      await request(app)
+        .patch('/api/v1/test-cases/tc-1/status')
+        .send({ status: 'DEPRECATED' });
+
+      // Verify TestCase version remains 1 (status-only change)
+      const tcResponse = await request(app).get('/api/v1/test-cases/tc-1');
+      expect(tcResponse.body.version).toBe(1);
+      expect(tcResponse.body.status).toBe('DEPRECATED');
+
+      // Verify TestResult historical testCaseVersion is preserved (still 1)
+      const resultAfter = await request(app).get('/api/v1/test-executions/te-1/results');
+      expect(resultAfter.body[0].testCaseVersion).toBe(1);
+      expect(resultAfter.body[0].result).toBe('PASS');
     });
   });
 });
